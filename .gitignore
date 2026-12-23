@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Arduino / PlatformIO build artifacts
+build/
+*.bin
+*.elf
+*.hex
+*.map
+.pio/
+.vscode/
+
+# Local credential overrides (if created)
+secrets.h
+*.env
