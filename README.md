@@ -2,6 +2,8 @@
 
 A Wi-Fi-enabled physical light switch controller powered by an **ESP32**, an **SG90/MG90S micro servo**, and a **0.96" I2C SSD1306 OLED display**. It serves a zero-reload dark web dashboard directly from Flash (`PROGMEM`) and flips your existing wall switch mechanically — zero AC mains wiring required.
 
+**Interactive Demo & Docs (GitHub Pages):** https://shreyasMH26.github.io/esp32-smart-switch/
+
 ## What Makes This Version Different
 
 - **Zero-Reload AJAX Dashboard (`web_ui.h`)** — Instant `ON`, `OFF`, and `Toggle` actions over `fetch()` with live Wi-Fi signal strength, uptime, cycle counter, and keyboard shortcuts (`Space` / `T`, `1`, `0`), all served from `PROGMEM` with zero external CDN dependencies.
@@ -85,7 +87,7 @@ esp32-smart-switch/
 | :--- | :--- | :--- |
 | `/` | `GET` | Serves the interactive web dashboard |
 | `/api/status` | `GET` | Returns JSON telemetry (`state`, `isOn`, `busy`, `ip`, `hostname`, `rssi`, `uptimeSec`, `toggles`) |
-| `/api/switch?state=on\|off\|toggle` | `GET` / `POST` | Actuates the servo and returns updated JSON status |
+| `/api/switch?state=on&#124;off&#124;toggle` | `GET` / `POST` | Actuates the servo and returns updated JSON status |
 | `/on`, `/off`, `/toggle` | `GET` / `POST` | Quick control routes (redirects to `/` in browsers, or returns JSON with `?json=1` / `Accept: application/json`) |
 
 ---

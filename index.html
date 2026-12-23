@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <title>ESP32 Smart Light Switch — Interactive Demo &amp; Docs</title>
+  <meta name="description" content="Wi-Fi physical smart light switch powered by ESP32, SG90 servo, SSD1306 OLED, and a zero-reload AJAX dark dashboard." />
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #111116;
+      --surface-2: #18181f;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f4f4f5;
+      --muted: #9393a0;
+      --on: #22c55e;
+      --on-glow: rgba(34, 197, 94, 0.2);
+      --off: #f43f5e;
+      --off-glow: rgba(244, 63, 94, 0.16);
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px circle at 50% -120px, rgba(56, 189, 248, 0.09), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      transition: background 0.45s ease;
+    }
+
+    body[data-state="ON"] {
+      background:
+        radial-gradient(900px circle at 50% -100px, rgba(34, 197, 94, 0.14), transparent 62%),
+        var(--bg);
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Nav */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(9, 9, 11, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    body[data-state="ON"] .brand-dot {
+      background: var(--on);
+      box-shadow: 0 0 12px var(--on);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .gh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .gh-btn:hover {
+      border-color: rgba(255, 255, 255, 0.32);
+      background: var(--surface-2);
+    }
+
+    @media (max-width: 720px) {
+      .nav-links { display: none; }
+    }
+
+    /* Hero */
+    .hero {
+      padding: 46px 0 28px;
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      font-size: clamp(28px, 4.6vw, 46px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      max-width: 760px;
+      margin: 0 auto 14px;
+    }
+
+    .hero p {
+      max-width: 650px;
+      margin: 0 auto 22px;
+      font-size: 16px;
+      color: var(--muted);
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: #d4d4d8;
+    }
+
+    /* Simulator Grid */
+    .sim-section {
+      padding: 18px 0 42px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .section-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .section-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .section-sub {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 920px) {
+      .sim-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.008));
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.42);
+    }
+
+    /* Left: Embedded Phone Web UI Twin */
+    .phone-frame {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-tag {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .brand-title {
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .conn-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--on);
+      box-shadow: 0 0 8px var(--on);
+    }
+
+    .conn-pill.syncing .dot {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    .ui-hero {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      text-align: center;
+    }
+
+    .power-btn {
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: radial-gradient(circle at 35% 30%, #262630, #131318 72%);
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.15s ease, border-color 0.28s ease, box-shadow 0.3s ease;
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.08), 0 12px 26px rgba(0,0,0,0.5);
+    }
+
+    .power-btn:active { transform: scale(0.95); }
+
+    body[data-state="ON"] .power-btn {
+      border-color: rgba(34, 197, 94, 0.58);
+      color: var(--on);
+      box-shadow: inset 0 2px 6px rgba(34, 197, 94, 0.2), 0 0 32px rgba(34, 197, 94, 0.28);
+    }
+
+    body[data-state="OFF"] .power-btn {
+      border-color: rgba(244, 63, 94, 0.45);
+      color: var(--off);
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.06), 0 0 22px rgba(244, 63, 94, 0.16);
+    }
+
+    .power-btn svg {
+      width: 40px;
+      height: 40px;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .state-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      padding: 4px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: #a1a1aa;
+    }
+
+    body[data-state="ON"] .state-badge {
+      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.1);
+    }
+
+    body[data-state="OFF"] .state-badge {
+      color: #fb7185;
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.1);
+    }
+
+    .hint { font-size: 12px; color: var(--muted); }
+
+    .actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action-btn {
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .action-btn:active { transform: scale(0.97); }
+    .btn-on:hover, .btn-on.active {
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .btn-off:hover, .btn-off.active {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+
+    .mini-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .kbd-hint {
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 6px;
+      color: #e4e4e7;
+    }
+
+    /* Right: Hardware Twin (Servo + OLED + Serial + Calibration) */
+    .hw-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hw-top {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .hw-top { grid-template-columns: 1fr; }
+    }
+
+    .subcard {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .subcard-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .pwm-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 10px;
+      color: #a1a1aa;
+    }
+
+    .pwm-badge.active {
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    /* Servo + Rocker SVG stage */
+    .servo-stage {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 138px;
+    }
+
+    .servo-svg {
+      width: 170px;
+      height: 130px;
+      flex-shrink: 0;
+    }
+
+    .horn-group {
+      transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+      transform-origin: 68px 66px;
+    }
+
+    .bulb-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .bulb-orb {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: #1c1c24;
+      display: grid;
+      place-items: center;
+      color: #71717a;
+      transition: all 0.3s ease;
+    }
+
+    body[data-state="ON"] .bulb-orb {
+      background: radial-gradient(circle, #fde047, #f59e0b);
+      color: #18181b;
+      border-color: #fef08a;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.55);
+    }
+
+    .angle-readout {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    /* Simulated 128x64 OLED Display */
+    .oled-bezel {
+      background: #07090e;
+      border: 2px solid #252834;
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.85);
+    }
+
+    .oled-screen {
+      background: #040812;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      color: #bae6fd;
+      text-shadow: 0 0 6px rgba(56, 189, 248, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 118px;
+      justify-content: space-between;
+    }
+
+    .oled-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(186, 230, 253, 0.45);
+      padding-bottom: 4px;
+      font-size: 11px;
+    }
+
+    .wifi-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 10px;
+    }
+
+    .wifi-bars span {
+      width: 3px;
+      background: #bae6fd;
+      display: block;
+    }
+
+    .wifi-bars span:nth-child(1) { height: 3px; }
+    .wifi-bars span:nth-child(2) { height: 5px; }
+    .wifi-bars span:nth-child(3) { height: 7px; }
+    .wifi-bars span:nth-child(4) { height: 9px; }
+
+    .oled-card {
+      border: 1.5px solid #bae6fd;
+      border-radius: 7px;
+      padding: 8px 10px;
+      text-align: center;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      transition: all 0.2s ease;
+    }
+
+    .oled-card.inverted {
+      background: #bae6fd;
+      color: #040812;
+      text-shadow: none;
+    }
+
+    .oled-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      opacity: 0.92;
+    }
+
+    /* Calibration Playground */
+    .calib-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .calib-grid { grid-template-columns: 1fr; }
+    }
+
+    .slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .slider-top strong { color: var(--text); }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .snippet-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #0b0b0f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #d4d4d8;
+      overflow-x: auto;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* Serial Monitor */
+    .serial-log {
+      background: #09090d;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: #a1a1aa;
+      height: 112px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .serial-log .line-accent { color: #7dd3fc; }
+    .serial-log .line-on { color: #86efac; }
+    .serial-log .line-off { color: #fda4af; }
+
+    /* Content Sections */
+    .content-section {
+      padding: 34px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    .doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .doc-card h3 {
+      font-size: 17px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pin-chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .callout {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      background: rgba(245, 158, 11, 0.08);
+      font-size: 13px;
+      color: #fde68a;
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .steps-grid { grid-template-columns: 1fr; }
+    }
+
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .step-card h4 {
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .step-card p, .step-card li {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .step-card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* API Interactive Preview */
+    .api-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .api-grid { grid-template-columns: 1fr; }
+    }
+
+    pre {
+      background: #0b0b0f;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #d4d4d8;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    /* Troubleshooting Cards */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 780px) {
+      .faq-grid { grid-template-columns: 1fr; }
+    }
+
+    .faq-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .faq-card h3 {
+      font-size: 15.5px;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .faq-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 26px 0 40px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  </style>
+</head>
+<body data-state="READY">
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="nav-brand">
+        <span class="brand-dot"></span>
+        <span>esp32-smart-switch</span>
+      </a>
+      <div class="nav-links">
+        <a href="#simulator">Live Twin</a>
+        <a href="#wiring">Wiring</a>
+        <a href="#setup">Setup</a>
+        <a href="#api">HTTP API</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+      </div>
+      <a class="gh-btn" href="https://github.com/shreyasMH26/esp32-smart-switch" target="_blank" rel="noopener">
+        View on GitHub &rarr;
+      </a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <span class="pill">ESP32 &middot; SG90 Servo &middot; SSD1306 OLED &middot; PROGMEM Web App</span>
+      <h1>Non-invasive Wi-Fi light switch with a zero-reload dashboard.</h1>
+      <p>
+        Control any existing wall rocker switch over local Wi-Fi without touching AC mains wiring.
+        Try the interactive hardware &amp; dashboard simulator below to preview how the ESP32 web UI,
+        SG90 servo arm, and 128&times;64 OLED stay in sync.
+      </p>
+      <div class="hero-badges">
+        <span class="tag">Non-blocking millis() servo FSM</span>
+        <span class="tag">Auto PWM detach at neutral</span>
+        <span class="tag">http://smartswitch.local (mDNS)</span>
+        <span class="tag">JSON REST API</span>
+      </div>
+    </section>
+
+    <section class="sim-section" id="simulator">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Interactive Twin</div>
+          <h2 class="section-title">Live Dashboard &amp; Hardware Simulator</h2>
+        </div>
+        <p class="section-sub">Click the power button or press <code>Space</code>, <code>1</code>, or <code>0</code></p>
+      </div>
+
+      <div class="sim-grid">
+        <!-- Left: Exact Embedded Dashboard Twin -->
+        <div class="panel phone-frame">
+          <div class="topbar">
+            <div>
+              <span class="brand-tag">ESP32 SMART SWITCH</span>
+              <div class="brand-title">Room Light</div>
+            </div>
+            <div class="conn-pill" id="connPill">
+              <span class="dot"></span>
+              <span id="connText">ONLINE</span>
+            </div>
+          </div>
+
+          <div class="ui-hero">
+            <button class="power-btn" id="toggleBtn" aria-label="Toggle switch">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 2v10"></path>
+                <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+              </svg>
+            </button>
+
+            <span class="state-badge" id="stateBadge">READY</span>
+            <p class="hint" id="hintText">Tap to flip physical servo switch</p>
+
+            <div class="actions">
+              <button class="action-btn btn-on" id="onBtn">Turn ON</button>
+              <button class="action-btn btn-off" id="offBtn">Turn OFF</button>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <div class="stat">
+              <span class="stat-label">Wi-Fi Signal</span>
+              <span class="stat-value">-54 dBm (Excellent)</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Address</span>
+              <span class="stat-value">192.168.1.105</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Uptime</span>
+              <span class="stat-value" id="uptimeVal">0s</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Switch Cycles</span>
+              <span class="stat-value" id="togglesVal">0</span>
+            </div>
+          </div>
+
+          <p class="kbd-hint"><code>Space</code> toggle &middot; <code>1</code> on &middot; <code>0</code> off</p>
+        </div>
+
+        <!-- Right: Servo + OLED + Calibration + Serial Log -->
+        <div class="panel hw-stack">
+          <div class="hw-top">
+            <!-- Servo Visualizer -->
+            <div class="subcard">
+              <div class="subcard-head">
+                <span>SG90 Servo (GPIO 13)</span>
+                <span class="pwm-badge" id="pwmBadge">DETACHED</span>
+              </div>
+              <div class="servo-stage">
+                <svg class="servo-svg" viewBox="0 0 170 130" aria-label="Servo motor arm simulation">
+                  <!-- Servo Body -->
+                  <rect x="20" y="42" width="68" height="48" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+                  <rect x="12" y="54" width="84" height="12" rx="3" fill="#334155" />
+                  <circle cx="68" cy="66" r="14" fill="#0f172a" stroke="#64748b" stroke-width="1.5" />
+                  <!-- Wall switch rocker reference -->
+                  <rect x="128" y="32" width="24" height="68" rx="5" fill="#111827" stroke="#334155" stroke-width="1.5" />
+                  <line x1="128" y1="66" x2="152" y2="66" stroke="#334155" stroke-width="1" />
+                  <text x="140" y="48" text-anchor="middle" fill="#4ade80" font-size="8" font-family="monospace">ON</text>
+                  <text x="140" y="90" text-anchor="middle" fill="#fb7185" font-size="8" font-family="monospace">OFF</text>
+                  <!-- Rotating Horn -->
+                  <g class="horn-group" id="hornGroup" style="transform: rotate(0deg);">
+                    <rect x="62" y="60" width="56" height="12" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+                    <circle cx="68" cy="66" r="4.5" fill="#0f172a" />
+                    <circle cx="110" cy="66" r="2.5" fill="#38bdf8" />
+                  </g>
+                </svg>
+
+                <div class="bulb-wrap">
+                  <div class="bulb-orb" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 18h6"></path>
+                      <path d="M10 22h4"></path>
+                      <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+                    </svg>
+                  </div>
+                  <div class="angle-readout" id="angleReadout">90&deg; (Neutral)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- OLED 128x64 Display Twin -->
+            <div class="subcard">
+              <div class="subcard-head">
+                <span>SSD1306 OLED (0x3C)</span>
+                <span>128&times;64 I2C</span>
+              </div>
+              <div class="oled-bezel">
+                <div class="oled-screen">
+                  <div class="oled-header">
+                    <span>Room Light</span>
+                    <span class="wifi-bars" title="-54 dBm">
+                      <span></span><span></span><span></span><span></span>
+                    </span>
+                  </div>
+                  <div class="oled-card" id="oledCard">READY</div>
+                  <div class="oled-footer">
+                    <span>192.168.1.105</span>
+                    <span id="oledCycles"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Calibration Sliders -->
+          <div class="subcard">
+            <div class="subcard-head">
+              <span>Servo Angle Calibration Preview (config.h)</span>
+              <span>Live Horn Swing</span>
+            </div>
+            <div class="calib-grid">
+              <label class="slider-box">
+                <span class="slider-top"><span>Neutral</span><strong id="neutralLbl">90&deg;</strong></span>
+                <input type="range" id="neutralSlider" min="60" max="120" value="90" />
+              </label>
+              <label class="slider-box">
+                <span class="slider-top"><span>ON Angle</span><strong id="onLbl">135&deg;</strong></span>
+                <input type="range" id="onSlider" min="100" max="175" value="135" />
+              </label>
+              <label class="slider-box">
+                <span class="slider-top"><span>OFF Angle</span><strong id="offLbl">45&deg;</strong></span>
+                <input type="range" id="offSlider" min="5" max="80" value="45" />
+              </label>
+            </div>
+            <div class="snippet-row">
+              <span id="configSnippet">#define SERVO_NEUTRAL_ANGLE 90 | #define SERVO_ON_ANGLE 135 | #define SERVO_OFF_ANGLE 45</span>
+              <button class="copy-btn" id="copyConfigBtn">Copy config.h</button>
+            </div>
+          </div>
+
+          <!-- Serial Monitor -->
+          <div class="subcard">
+            <div class="subcard-head">
+              <span>Serial Monitor Preview</span>
+              <span>115200 baud</span>
+            </div>
+            <div class="serial-log" id="serialLog">
+              <div>=== Booting ESP32 Smart Switch ===</div>
+              <div class="line-accent">[OLED] Initialized at 0x3C</div>
+              <div class="line-accent">[WiFi] Connected! IP: http://192.168.1.105</div>
+              <div class="line-accent">[mDNS] Available at http://smartswitch.local</div>
+              <div>[HTTP] Server started on port 80</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Wiring -->
+    <section class="content-section" id="wiring">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Hardware Schematic</div>
+          <h2 class="section-title">Pinout &amp; Wiring</h2>
+        </div>
+        <p class="section-sub">Zero AC high-voltage wiring — mounts directly over your existing rocker switch</p>
+      </div>
+
+      <div class="two-col">
+        <div class="doc-card">
+          <h3>0.96" I2C OLED (SSD1306) <span class="pin-chip">I2C 0x3C / 0x3D</span></h3>
+          <table>
+            <thead>
+              <tr><th>OLED Pin</th><th>ESP32 Pin</th><th>Function</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>GND</code></td><td><code>GND</code></td><td>Ground</td></tr>
+              <tr><td><code>VCC</code></td><td><code>3V3</code></td><td>3.3V Logic Power</td></tr>
+              <tr><td><code>SCL</code></td><td><code>GPIO 22</code></td><td>I2C Clock</td></tr>
+              <tr><td><code>SDA</code></td><td><code>GPIO 21</code></td><td>I2C Data</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="doc-card">
+          <h3>Micro Servo (SG90 / MG90S) <span class="pin-chip">50Hz PWM</span></h3>
+          <table>
+            <thead>
+              <tr><th>Servo Wire</th><th>ESP32 Pin</th><th>Function</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Brown / Black</td><td><code>GND</code></td><td>Common Ground</td></tr>
+              <tr><td>Red</td><td><code>VIN (5V)</code></td><td>5V USB Power Supply</td></tr>
+              <tr><td>Orange / Yellow</td><td><code>GPIO 13</code></td><td>PWM Control Signal</td></tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <strong>Power Tip:</strong> Connect the servo's red wire to <code>VIN</code> (5V), never <code>3V3</code>, so peak servo current won't brown out and reset the ESP32.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="content-section" id="setup">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Arduino IDE</div>
+          <h2 class="section-title">Quick Setup &amp; Flash</h2>
+        </div>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">STEP 01</div>
+          <h4>Install 3 Libraries</h4>
+          <ul>
+            <li><code>ESP32Servo</code> (Kevin Harrington)</li>
+            <li><code>Adafruit GFX Library</code></li>
+            <li><code>Adafruit SSD1306</code></li>
+          </ul>
+        </div>
+        <div class="step-card">
+          <div class="step-num">STEP 02</div>
+          <h4>Configure <code>config.h</code></h4>
+          <p>Set <code>WIFI_SSID</code>, <code>WIFI_PASSWORD</code>, and fine-tune your neutral/ON/OFF servo angles using the calibration sliders above.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-num">STEP 03</div>
+          <h4>Upload &amp; Control</h4>
+          <p>Flash <code>esp32-smart-switch.ino</code>, then open <code>http://smartswitch.local</code> or the IPv4 address shown on the OLED.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- API -->
+    <section class="content-section" id="api">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Automation Ready</div>
+          <h2 class="section-title">HTTP &amp; JSON API</h2>
+        </div>
+        <p class="section-sub">Compatible with curl, Home Assistant, and Apple Shortcuts</p>
+      </div>
+
+      <div class="api-grid">
+        <div class="doc-card">
+          <table>
+            <thead>
+              <tr><th>Endpoint</th><th>Method</th><th>Behavior</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>/</code></td><td><code>GET</code></td><td>Serves <code>PROGMEM</code> AJAX dashboard</td></tr>
+              <tr><td><code>/api/status</code></td><td><code>GET</code></td><td>Live JSON telemetry &amp; state</td></tr>
+              <tr><td><code>/api/switch?state=on|off|toggle</code></td><td><code>GET/POST</code></td><td>Triggers servo &amp; returns JSON</td></tr>
+              <tr><td><code>/on</code>, <code>/off</code>, <code>/toggle</code></td><td><code>GET/POST</code></td><td>Browser redirect or JSON with <code>?json=1</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre id="liveJsonPreview"></pre>
+      </div>
+    </section>
+
+    <!-- Troubleshooting -->
+    <section class="content-section" id="troubleshooting">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Diagnostics</div>
+          <h2 class="section-title">Troubleshooting</h2>
+        </div>
+      </div>
+
+      <div class="faq-grid">
+        <div class="faq-card">
+          <h3>OLED stays blank on boot</h3>
+          <p>Open Serial Monitor at <code>115200</code> baud and check whether <code>[OLED] Initialized</code> appears. The firmware probes both <code>0x3C</code> and <code>0x3D</code> automatically — verify <code>SDA &rarr; GPIO 21</code>, <code>SCL &rarr; GPIO 22</code>, and <code>VCC &rarr; 3V3</code>.</p>
+        </div>
+        <div class="faq-card">
+          <h3>Servo jitters or reboots the ESP32</h3>
+          <p>Ensure the servo power wire goes to <code>VIN</code> (5V) with a reliable USB power brick and shared <code>GND</code>. At rest, the firmware calls <code>detach()</code> after returning to neutral so the servo won't buzz.</p>
+        </div>
+        <div class="faq-card">
+          <h3>Switch doesn't flip far enough</h3>
+          <p>Use the <a href="#simulator" style="color:var(--cyan);">calibration sliders above</a> to tune <code>SERVO_ON_ANGLE</code>, <code>SERVO_OFF_ANGLE</code>, and <code>SERVO_NEUTRAL_ANGLE</code> in <code>config.h</code> to match your bracket geometry.</p>
+        </div>
+        <div class="faq-card">
+          <h3><code>smartswitch.local</code> won't open on Android</h3>
+          <p>Some older Android browsers don't resolve <code>.local</code> mDNS names. Check the bottom-left corner of the OLED display and open the IPv4 address directly (e.g., <code>http://192.168.1.105</code>).</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Built by <a href="https://github.com/shreyasMH26" target="_blank" rel="noopener">Shreyas MH</a> &middot;
+      MIT Licensed &middot;
+      <a href="https://github.com/shreyasMH26/esp32-smart-switch" target="_blank" rel="noopener">shreyasMH26/esp32-smart-switch</a>
+    </div>
+  </footer>
+
+  <script>
+    const sim = {
+      state: 'READY',
+      busy: false,
+      toggles: 0,
+      startTime: Date.now(),
+      neutral: 90,
+      onAngle: 135,
+      offAngle: 45,
+      currentAngle: 90,
+      timers: []
+    };
+
+    const els = {
+      body: document.body,
+      connPill: document.getElementById('connPill'),
+      connText: document.getElementById('connText'),
+      toggleBtn: document.getElementById('toggleBtn'),
+      onBtn: document.getElementById('onBtn'),
+      offBtn: document.getElementById('offBtn'),
+      stateBadge: document.getElementById('stateBadge'),
+      hintText: document.getElementById('hintText'),
+      uptimeVal: document.getElementById('uptimeVal'),
+      togglesVal: document.getElementById('togglesVal'),
+      pwmBadge: document.getElementById('pwmBadge'),
+      hornGroup: document.getElementById('hornGroup'),
+      angleReadout: document.getElementById('angleReadout'),
+      oledCard: document.getElementById('oledCard'),
+      oledCycles: document.getElementById('oledCycles'),
+      neutralSlider: document.getElementById('neutralSlider'),
+      onSlider: document.getElementById('onSlider'),
+      offSlider: document.getElementById('offSlider'),
+      neutralLbl: document.getElementById('neutralLbl'),
+      onLbl: document.getElementById('onLbl'),
+      offLbl: document.getElementById('offLbl'),
+      configSnippet: document.getElementById('configSnippet'),
+      copyConfigBtn: document.getElementById('copyConfigBtn'),
+      serialLog: document.getElementById('serialLog'),
+      liveJsonPreview: document.getElementById('liveJsonPreview')
+    };
+
+    function formatUptime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return m > 0 ? `${m}m ${s}s` : `${s}s`;
+    }
+
+    function appendLog(text, cls = '') {
+      const div = document.createElement('div');
+      if (cls) div.className = cls;
+      div.textContent = text;
+      els.serialLog.appendChild(div);
+      while (els.serialLog.children.length > 30) {
+        els.serialLog.removeChild(els.serialLog.firstChild);
+      }
+      els.serialLog.scrollTop = els.serialLog.scrollHeight;
+    }
+
+    function updateJsonPreview() {
+      const payload = {
+        device: 'Room Light',
+        state: sim.state,
+        isOn: sim.state === 'ON',
+        busy: sim.busy,
+        ip: '192.168.1.105',
+        hostname: 'smartswitch.local',
+        rssi: -54,
+        uptimeSec: Math.floor((Date.now() - sim.startTime) / 1000),
+        toggles: sim.toggles
+      };
+      els.liveJsonPreview.textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function render() {
+      els.body.setAttribute('data-state', sim.state);
+      els.stateBadge.textContent = sim.busy ? 'ACTUATING...' : sim.state;
+      els.onBtn.classList.toggle('active', sim.state === 'ON');
+      els.offBtn.classList.toggle('active', sim.state === 'OFF');
+      els.togglesVal.textContent = String(sim.toggles);
+      els.oledCycles.textContent = sim.toggles > 0 ? `#${sim.toggles}` : '';
+
+      els.connPill.classList.toggle('syncing', sim.busy);
+      els.connText.textContent = sim.busy ? 'FLIPPING' : 'ONLINE';
+      els.hintText.textContent = sim.busy
+        ? 'Servo moving & returning to neutral...'
+        : sim.state === 'READY'
+          ? 'Tap to flip physical servo switch'
+          : `Last command: ${sim.state}`;
+
+      // Map servo angle relative to 90deg center for SVG visual swing
+      const visualDeg = (sim.currentAngle - 90) * -0.75;
+      els.hornGroup.style.transform = `rotate(${visualDeg}deg)`;
+      const phaseText = sim.busy ? 'Active' : 'Neutral';
+      els.angleReadout.textContent = `${sim.currentAngle}° (${phaseText})`;
+
+      els.pwmBadge.textContent = sim.busy ? 'PWM ATTACHED' : 'DETACHED';
+      els.pwmBadge.classList.toggle('active', sim.busy);
+
+      if (sim.busy) {
+        els.oledCard.textContent = 'MOVING';
+        els.oledCard.classList.remove('inverted');
+      } else {
+        els.oledCard.textContent = sim.state;
+        els.oledCard.classList.toggle('inverted', sim.state === 'ON');
+      }
+
+      updateJsonPreview();
+    }
+
+    function clearTimers() {
+      while (sim.timers.length) clearTimeout(sim.timers.pop());
+    }
+
+    function triggerSwitch(mode) {
+      const turnOn = mode === 'on' ? true : mode === 'off' ? false : sim.state !== 'ON';
+      clearTimers();
+
+      sim.state = turnOn ? 'ON' : 'OFF';
+      sim.toggles += 1;
+      sim.busy = true;
+      sim.currentAngle = turnOn ? sim.onAngle : sim.offAngle;
+      appendLog(
+        `[SWITCH] Command -> ${sim.state} (cycle #${sim.toggles}, ${sim.currentAngle}°)`,
+        turnOn ? 'line-on' : 'line-off'
+      );
+      render();
+
+      sim.timers.push(setTimeout(() => {
+        sim.currentAngle = sim.neutral;
+        appendLog(`[SERVO] Returning to neutral (${sim.neutral}°)`);
+        render();
+      }, 400));
+
+      sim.timers.push(setTimeout(() => {
+        sim.busy = false;
+        appendLog('[SERVO] PWM detached (idle)', 'line-accent');
+        render();
+      }, 750));
+    }
+
+    function syncCalibration() {
+      sim.neutral = Number(els.neutralSlider.value);
+      sim.onAngle = Number(els.onSlider.value);
+      sim.offAngle = Number(els.offSlider.value);
+      if (!sim.busy) sim.currentAngle = sim.neutral;
+
+      els.neutralLbl.textContent = `${sim.neutral}°`;
+      els.onLbl.textContent = `${sim.onAngle}°`;
+      els.offLbl.textContent = `${sim.offAngle}°`;
+      els.configSnippet.textContent =
+        `#define SERVO_NEUTRAL_ANGLE ${sim.neutral} | #define SERVO_ON_ANGLE ${sim.onAngle} | #define SERVO_OFF_ANGLE ${sim.offAngle}`;
+      render();
+    }
+
+    els.toggleBtn.addEventListener('click', () => triggerSwitch('toggle'));
+    els.onBtn.addEventListener('click', () => triggerSwitch('on'));
+    els.offBtn.addEventListener('click', () => triggerSwitch('off'));
+
+    [els.neutralSlider, els.onSlider, els.offSlider].forEach((input) => {
+      input.addEventListener('input', syncCalibration);
+    });
+
+    els.copyConfigBtn.addEventListener('click', async () => {
+      const code = [
+        `#define SERVO_NEUTRAL_ANGLE ${sim.neutral}`,
+        `#define SERVO_ON_ANGLE      ${sim.onAngle}`,
+        `#define SERVO_OFF_ANGLE     ${sim.offAngle}`
+      ].join('\n');
+      try {
+        await navigator.clipboard.writeText(code);
+        els.copyConfigBtn.textContent = 'Copied!';
+        setTimeout(() => { els.copyConfigBtn.textContent = 'Copy config.h'; }, 1500);
+      } catch {
+        els.copyConfigBtn.textContent = 'Select & copy';
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.code === 'Space' || e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        triggerSwitch('toggle');
+      } else if (e.key === '1') {
+        triggerSwitch('on');
+      } else if (e.key === '0') {
+        triggerSwitch('off');
+      }
+    });
+
+    setInterval(() => {
+      els.uptimeVal.textContent = formatUptime(Math.floor((Date.now() - sim.startTime) / 1000));
+      updateJsonPreview();
+    }, 1000);
+
+    syncCalibration();
+  </script>
+</body>
+</html>
